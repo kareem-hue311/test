@@ -19,7 +19,7 @@ jobs:
           flutter-version: '3.29.0'
           channel: 'stable'
       - name: Create Android Platform Files
-        run: flutter create . --org com.technoe --project-name technoe_repair
+        run: flutter create . --org com.technoe --project-name repair
       - name: Configure Google Services
         run: |
           sed -i 's/id "com.android.application"/id "com.android.application"\n    id "com.google.gms.google-services"/' android/app/build.gradle || true
