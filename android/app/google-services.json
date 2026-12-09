@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "332202559321",
+    "project_id": "test-9c515",
+    "storage_bucket": "test-9c515.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:332202559321:android:7f331364764979672f6e48",
+        "android_client_info": {
+          "package_name": "com.techno.repair"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAR9XTcCl7dl1_SiTT9hFVgH3oODCtm7OQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
