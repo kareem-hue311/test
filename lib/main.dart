@@ -367,7 +367,7 @@ class AdminHomeScreen extends StatefulWidget {
 }
 
 class _AdminHomeScreenState extends State<AdminHomeScreen> {
-  int _tabIndex = 0; // 0: النشطة، 1: الأرشيف، 2: سلة المحذوفات (12 يوم)
+  int _tabIndex = 0;
 
   Future<void> _moveToTrash(String docId) async {
     final confirm = await showDialog<bool>(
@@ -486,7 +486,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               if (deletedAt != null) {
                 final elapsedDays = DateTime.now().difference(deletedAt).inDays;
                 if (elapsedDays >= 12) {
-                  // حذف نهائي تلقائي بعد انقضاء مهلة الـ 12 يوم
                   FirebaseFirestore.instance.collection('tickets').doc(doc.id).delete();
                   continue;
                 }
@@ -527,4 +526,604 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               if (_tabIndex == 2 && trashDocs.isNotEmpty)
                 Container(
                   margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-     
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.red.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.red.shade300),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.auto_delete, color: Colors.red, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          widget.isAr
+                              ? 'تُحذف الطلبات هنا نهائياً وتلقائياً بعد مرور 12 يوماً من حذفها.'
+                              : 'Tickets here are permanently deleted after 12 days.',
+                          style: TextStyle(fontSize: 12, color: Colors.red.shade900),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: currentList.isEmpty
+                    ? Center(
+                        child: Text(
+                          _tabIndex == 0
+                              ? (widget.isAr ? 'لا توجد طلبات نشطة حالياً' : 'No active tickets')
+                              : (_tabIndex == 1
+                                  ? (widget.isAr ? 'الأرشيف فارغ' : 'Archive is empty')
+                                  : (widget.isAr ? 'سلة المحذوفات فارغة' : 'Trash is empty')),
+                          style: const TextStyle(color: Colors.grey),
+                        ),
+                      )
+                    : ListView.builder(
+                        itemCount: currentList.length,
+                        itemBuilder: (context, index) {
+                          final doc = currentList[index];
+                          final data = doc.data() as Map<String, dynamic>;
+
+                          if (_tabIndex == 2) {
+                            final deletedAt = (data['deletedAt'] as Timestamp?)?.toDate() ?? DateTime.now();
+                            final daysLeft = (12 - DateTime.now().difference(deletedAt).inDays).clamp(0, 12);
+                            return Card(
+                              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              color: Colors.red.shade50.withOpacity(0.4),
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            '${data['deviceType']} - ${data['customerName']}',
+                                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: Colors.red.shade100,
+                                            borderRadius: BorderRadius.circular(12),
+                                          ),
+                                          child: Text(
+                                            widget.isAr ? 'متبقي $daysLeft يوم' : '$daysLeft days left',
+                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.red.shade900),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text('ID: ${data['ticketCode']} | ${data['customerPhone'] ?? ''}'),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        OutlinedButton.icon(
+                                          onPressed: () => _restoreTicket(doc.id),
+                                          icon: const Icon(Icons.restore, size: 18),
+                                          label: Text(s.restore),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        TextButton.icon(
+                                          style: TextButton.styleFrom(foregroundColor: Colors.red.shade800),
+                                          onPressed: () => _deleteForever(doc.id),
+                                          icon: const Icon(Icons.delete_forever, size: 18),
+                                          label: Text(s.deleteForever),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }
+
+                          return Card(
+                            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            child: ListTile(
+                              leading: CircleAvatar(child: Text(data['ticketCode']?.toString().split('-').last ?? '#')),
+                              title: Text('${data['deviceType']} - ${data['customerName']}'),
+                              subtitle: Text('${s.statusText(data['status'] ?? '')} | ${data['costAmount'] ?? 0} ${data['currency'] ?? 'SYP'}'),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                                    tooltip: s.moveToTrash,
+                                    onPressed: () => _moveToTrash(doc.id),
+                                  ),
+                                  const Icon(Icons.edit),
+                                ],
+                              ),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => AddEditTicketScreen(isAr: widget.isAr, ticketId: doc.id, existingData: data)),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _statCard(String title, String value, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(12), border: Border.all(color: color)),
+        child: Column(
+          children: [
+            Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color)),
+            const SizedBox(height: 4),
+            Text(title, style: const TextStyle(fontSize: 12), textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class AddEditTicketScreen extends StatefulWidget {
+  final bool isAr;
+  final String? ticketId;
+  final Map<String, dynamic>? existingData;
+  const AddEditTicketScreen({super.key, required this.isAr, this.ticketId, this.existingData});
+
+  @override
+  State<AddEditTicketScreen> createState() => _AddEditTicketScreenState();
+}
+
+class _AddEditTicketScreenState extends State<AddEditTicketScreen> {
+  final _nameCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _deviceCtrl = TextEditingController();
+  final _serialCtrl = TextEditingController();
+  final _problemCtrl = TextEditingController();
+  final _notesCtrl = TextEditingController();
+  final _costCtrl = TextEditingController();
+  final _warrantyCtrl = TextEditingController(text: '30');
+
+  String _status = 'received';
+  String _currency = 'SYP';
+  List<String> _images = [];
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.existingData != null) {
+      final d = widget.existingData!;
+      _nameCtrl.text = d['customerName'] ?? '';
+      _phoneCtrl.text = d['customerPhone'] ?? '';
+      _deviceCtrl.text = d['deviceType'] ?? '';
+      _serialCtrl.text = d['serialNumber'] ?? '';
+      _problemCtrl.text = d['problemDescription'] ?? '';
+      _notesCtrl.text = d['technicianNotes'] ?? '';
+      _costCtrl.text = (d['costAmount'] ?? 0).toString();
+      _warrantyCtrl.text = (d['warrantyDays'] ?? 30).toString();
+      _status = d['status'] ?? 'received';
+      _currency = d['currency'] ?? 'SYP';
+      _images = List<String>.from(d['images'] ?? []);
+    }
+  }
+
+  Future<void> _pickAndEncodeImage() async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: ImageSource.camera,
+      maxWidth: 700,
+      maxHeight: 700,
+      imageQuality: 45,
+    );
+    if (picked == null) return;
+
+    setState(() => _saving = true);
+    try {
+      final bytes = await File(picked.path).readAsBytes();
+      final base64Str = base64Encode(bytes);
+      setState(() => _images.add(base64Str));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _saveTicket() async {
+    setState(() => _saving = true);
+    final code = widget.ticketId ?? 'TKT-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+    final data = {
+      'ticketCode': code,
+      'customerName': _nameCtrl.text.trim(),
+      'customerPhone': _phoneCtrl.text.trim(),
+      'deviceType': _deviceCtrl.text.trim(),
+      'serialNumber': _serialCtrl.text.trim(),
+      'problemDescription': _problemCtrl.text.trim(),
+      'technicianNotes': _notesCtrl.text.trim(),
+      'costAmount': double.tryParse(_costCtrl.text.trim()) ?? 0,
+      'currency': _currency,
+      'status': _status,
+      'warrantyDays': int.tryParse(_warrantyCtrl.text.trim()) ?? 0,
+      'images': _images,
+      'isDeleted': widget.existingData?['isDeleted'] ?? false,
+      if (_status == 'delivered' && widget.existingData?['deliveredAt'] == null)
+        'deliveredAt': FieldValue.serverTimestamp(),
+      if (widget.ticketId == null) 'createdAt': FieldValue.serverTimestamp(),
+    };
+
+    try {
+      await FirebaseFirestore.instance.collection('tickets').doc(code).set(data, SetOptions(merge: true));
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Save error: $e')));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _deleteFromEditor() async {
+    if (widget.ticketId == null) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(widget.isAr ? 'نقل إلى المحذوفات' : 'Move to Trash'),
+        content: Text(widget.isAr
+            ? 'سيتم نقل الطلب إلى المحذوفات لمدة 12 يوماً قبل الحذف النهائي.'
+            : 'Ticket will remain in Trash for 12 days before permanent deletion.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(widget.isAr ? 'إلغاء' : 'Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(widget.isAr ? 'حذف' : 'Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      await FirebaseFirestore.instance.collection('tickets').doc(widget.ticketId).update({
+        'isDeleted': true,
+        'deletedAt': FieldValue.serverTimestamp(),
+      });
+      if (mounted) Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings(widget.isAr);
+    final statuses = ['received', 'inspecting', 'waiting_approval', 'repairing', 'ready', 'delivered', 'rejected'];
+    final quickDevices = widget.isAr
+        ? ['إنفرتر طاقة', 'بطارية ليثيوم', 'دارة BMS', 'جهاز إلكتروني', 'بلاي ستيشن']
+        : ['Solar Inverter', 'Lithium Battery', 'BMS Board', 'Electronics', 'PlayStation'];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.ticketId ?? s.addTicket),
+        actions: [
+          if (widget.ticketId != null)
+            IconButton(
+              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              tooltip: s.moveToTrash,
+              onPressed: _deleteFromEditor,
+            ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(controller: _nameCtrl, decoration: InputDecoration(labelText: s.customerName, border: const OutlineInputBorder())),
+            const SizedBox(height: 10),
+            TextField(controller: _phoneCtrl, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: s.customerPhone, border: const OutlineInputBorder())),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              children: quickDevices
+                  .map((item) => ActionChip(
+                        label: Text(item, style: const TextStyle(fontSize: 12)),
+                        onPressed: () => setState(() => _deviceCtrl.text = item),
+                      ))
+                  .toList(),
+            ),
+            const SizedBox(height: 6),
+            TextField(controller: _deviceCtrl, decoration: InputDecoration(labelText: s.deviceType, border: const OutlineInputBorder())),
+            const SizedBox(height: 10),
+            TextField(controller: _serialCtrl, decoration: InputDecoration(labelText: s.serialNumber, border: const OutlineInputBorder())),
+            const SizedBox(height: 10),
+            TextField(controller: _problemCtrl, maxLines: 2, decoration: InputDecoration(labelText: s.problem, border: const OutlineInputBorder())),
+            const SizedBox(height: 10),
+            TextField(controller: _notesCtrl, maxLines: 2, decoration: InputDecoration(labelText: s.techNotes, border: const OutlineInputBorder())),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: TextField(controller: _costCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: s.cost, border: const OutlineInputBorder())),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    value: _currency,
+                    items: const [DropdownMenuItem(value: 'SYP', child: Text('SYP')), DropdownMenuItem(value: 'USD', child: Text('USD'))],
+                    onChanged: (v) => setState(() => _currency = v!),
+                    decoration: const InputDecoration(border: OutlineInputBorder()),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              value: _status,
+              items: statuses.map((st) => DropdownMenuItem(value: st, child: Text(s.statusText(st)))).toList(),
+              onChanged: (v) => setState(() => _status = v!),
+              decoration: const InputDecoration(border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 10),
+            TextField(controller: _warrantyCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: s.warrantyDays, border: const OutlineInputBorder())),
+            const SizedBox(height: 12),
+            Center(
+              child: OutlinedButton.icon(onPressed: _pickAndEncodeImage, icon: const Icon(Icons.camera_alt), label: Text(s.addPhoto)),
+            ),
+            if (_images.isNotEmpty)
+              SizedBox(
+                height: 90,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: _images
+                      .map((b64) => Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Image.memory(base64Decode(b64), fit: BoxFit.cover),
+                          ))
+                      .toList(),
+                ),
+              ),
+            const SizedBox(height: 20),
+            _saving
+                ? const Center(child: CircularProgressIndicator())
+                : SizedBox(width: double.infinity, child: FilledButton(onPressed: _saveTicket, child: Text(s.save))),
+            if (widget.ticketId != null) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                  onPressed: _deleteFromEditor,
+                  icon: const Icon(Icons.delete_outline),
+                  label: Text(s.moveToTrash),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class QrScannerScreen extends StatelessWidget {
+  final bool isAr;
+  const QrScannerScreen({super.key, required this.isAr});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(isAr ? 'امسح رمز القطعة' : 'Scan Ticket QR')),
+      body: MobileScanner(
+        onDetect: (capture) async {
+          final code = capture.barcodes.first.rawValue;
+          if (code != null) {
+            final doc = await FirebaseFirestore.instance.collection('tickets').doc(code).get();
+            if (doc.exists && context.mounted) {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AddEditTicketScreen(isAr: isAr, ticketId: doc.id, existingData: doc.data()),
+                ),
+              );
+            }
+          }
+        },
+      ),
+    );
+  }
+}
+
+class CustomerHomeScreen extends StatefulWidget {
+  final String customerPhone;
+  final VoidCallback onToggleLang;
+  final bool isAr;
+  const CustomerHomeScreen({super.key, required this.customerPhone, required this.onToggleLang, required this.isAr});
+
+  @override
+  State<CustomerHomeScreen> createState() => _CustomerHomeScreenState();
+}
+
+class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
+  int _tabIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings(widget.isAr);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(s.appName, style: const TextStyle(fontWeight: FontWeight.bold)),
+        actions: [
+          TextButton(onPressed: widget.onToggleLang, child: Text(widget.isAr ? 'EN' : 'عربي')),
+          IconButton(icon: const Icon(Icons.logout), onPressed: () => FirebaseAuth.instance.signOut()),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tabIndex,
+        onDestinationSelected: (i) => setState(() => _tabIndex = i),
+        destinations: [
+          NavigationDestination(icon: const Icon(Icons.build), label: s.myDevices),
+          NavigationDestination(icon: const Icon(Icons.verified_user), label: s.archive),
+        ],
+      ),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance
+            .collection('tickets')
+            .where('customerPhone', isEqualTo: widget.customerPhone)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          final allDocs = snapshot.data!.docs.where((doc) {
+            final d = doc.data() as Map<String, dynamic>;
+            return d['isDeleted'] != true;
+          }).toList();
+
+          final filtered = allDocs.where((doc) {
+            final st = (doc.data() as Map<String, dynamic>)['status'] ?? '';
+            return _tabIndex == 0 ? (st != 'delivered' && st != 'rejected') : (st == 'delivered' || st == 'rejected');
+          }).toList();
+
+          if (filtered.isEmpty) {
+            return Center(child: Text(widget.isAr ? 'لا توجد أجهزة في هذا القسم' : 'No devices found'));
+          }
+
+          return ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: filtered.length,
+            itemBuilder: (context, index) {
+              final doc = filtered[index];
+              final d = doc.data() as Map<String, dynamic>;
+              final code = d['ticketCode'] ?? doc.id;
+              final status = d['status'] ?? '';
+              final warrantyDays = d['warrantyDays'] ?? 0;
+              final deliveredAt = (d['deliveredAt'] as Timestamp?)?.toDate();
+              final images = List<String>.from(d['images'] ?? []);
+
+              int remainingDays = 0;
+              if (deliveredAt != null && warrantyDays > 0) {
+                final end = deliveredAt.add(Duration(days: warrantyDays));
+                remainingDays = end.difference(DateTime.now()).inDays;
+              }
+
+              return Card(
+                elevation: 3,
+                margin: const EdgeInsets.only(bottom: 14),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(d['deviceType'] ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                Text('ID: $code | SN: ${d['serialNumber'] ?? '-'}', style: const TextStyle(color: Colors.grey)),
+                              ],
+                            ),
+                          ),
+                          QrImageView(data: code, version: QrVersions.auto, size: 75),
+                        ],
+                      ),
+                      const Divider(),
+                      Text('${widget.isAr ? 'الحالة:' : 'Status:'} ${s.statusText(status)}',
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0D47A1))),
+                      const SizedBox(height: 6),
+                      Text('${widget.isAr ? 'العطل:' : 'Problem:'} ${d['problemDescription'] ?? ''}'),
+                      if ((d['technicianNotes'] ?? '').toString().isNotEmpty)
+                        Text('${widget.isAr ? 'ملاحظات الفني:' : 'Report:'} ${d['technicianNotes']}'),
+                      const SizedBox(height: 6),
+                      Text('${s.cost}: ${d['costAmount'] ?? 0} ${d['currency'] ?? 'SYP'}',
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+
+                      if (images.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          height: 85,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            children: images
+                                .map((b64) => Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Image.memory(base64Decode(b64), fit: BoxFit.cover),
+                                      ),
+                                    ))
+                                .toList(),
+                          ),
+                        ),
+                      ],
+
+                      if (status == 'waiting_approval') ...[
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton(
+                                style: FilledButton.styleFrom(backgroundColor: Colors.green),
+                                onPressed: () => FirebaseFirestore.instance
+                                    .collection('tickets')
+                                    .doc(doc.id)
+                                    .update({'status': 'repairing', 'isApproved': true}),
+                                child: Text(s.approve),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton(
+                                style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                                onPressed: () => FirebaseFirestore.instance
+                                    .collection('tickets')
+                                    .doc(doc.id)
+                                    .update({'status': 'rejected', 'isApproved': false}),
+                                child: Text(s.reject),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+
+                      if (status == 'delivered' && warrantyDays > 0) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: remainingDays > 0 ? Colors.green.withOpacity(0.1) : Colors.red.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: remainingDays > 0 ? Colors.green : Colors.red),
+                          ),
+                          child: Text(
+                            remainingDays > 0
+                                ? (widget.isAr ? '🛡️ بطاقة ضمان سارية: متبقي $remainingDays يوم' : '🛡️ Active Warranty: $remainingDays days left')
+                                : (widget.isAr ? '⚠️ انتهت فترة الضمان' : '⚠️ Warranty Expired'),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: remainingDays > 0 ? Colors.green.shade800 : Colors.red.shade800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
