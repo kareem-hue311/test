@@ -1,10 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -13,17 +13,17 @@ import 'package:intl/intl.dart' as intl;
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
-  runApp(const TechnoERepairApp());
+  runApp(const TechnoEFixApp());
 }
 
-class TechnoERepairApp extends StatefulWidget {
-  const TechnoERepairApp({super.key});
+class TechnoEFixApp extends StatefulWidget {
+  const TechnoEFixApp({super.key});
 
   @override
-  State<TechnoERepairApp> createState() => _TechnoERepairAppState();
+  State<TechnoEFixApp> createState() => _TechnoEFixAppState();
 }
 
-class _TechnoERepairAppState extends State<TechnoERepairApp> {
+class _TechnoEFixAppState extends State<TechnoEFixApp> {
   Locale _locale = const Locale('ar');
 
   void _toggleLanguage() {
@@ -35,7 +35,7 @@ class _TechnoERepairAppState extends State<TechnoERepairApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Techno-E Repair',
+      title: 'Techno-E Fix',
       debugShowCheckedModeBanner: false,
       locale: _locale,
       supportedLocales: const [Locale('ar'), Locale('en')],
@@ -54,15 +54,14 @@ class _TechnoERepairAppState extends State<TechnoERepairApp> {
   }
 }
 
-// ترجمة النصوص الأساسية
 class AppStrings {
   final bool isAr;
   AppStrings(this.isAr);
 
-  String get appName => isAr ? 'تكنو-إي للصيانة' : 'Techno-E Repair';
+  String get appName => 'Techno-E Fix';
   String get login => isAr ? 'تسجيل الدخول' : 'Login';
   String get register => isAr ? 'حساب جديد' : 'Register';
-  String get phone => isAr ? 'رقم الهاتف (مثال: 0992668807)' : 'Phone Number';
+  String get phone => isAr ? 'رقم الهاتف' : 'Phone Number';
   String get password => isAr ? 'كلمة المرور' : 'Password';
   String get fullName => isAr ? 'الاسم الكامل' : 'Full Name';
   String get adminDashboard => isAr ? 'لوحة تحكم المدير' : 'Admin Dashboard';
@@ -105,7 +104,82 @@ class AppStrings {
   }
 }
 
-// بوابة التوجيه حسب الصلاحية
+class TechnoELogoWidget extends StatelessWidget {
+  final double size;
+  const TechnoELogoWidget({super.key, this.size = 96});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFF0D47A1).withOpacity(0.2), width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0D47A1).withOpacity(0.12),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: CustomPaint(
+        painter: _TechnoELogoPainter(),
+      ),
+    );
+  }
+}
+
+class _TechnoELogoPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
+    final primaryPaint = Paint()
+      ..color = const Color(0xFF0D47A1)
+      ..strokeWidth = w * 0.085
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    final accentPaint = Paint()
+      ..color = const Color(0xFF00ACC1)
+      ..style = PaintingStyle.fill;
+
+    final path = Path();
+    path.moveTo(w * 0.62, h * 0.25);
+    path.lineTo(w * 0.30, h * 0.25);
+    path.lineTo(w * 0.30, h * 0.75);
+    path.lineTo(w * 0.62, h * 0.75);
+    canvas.drawPath(path, primaryPaint);
+
+    canvas.drawLine(
+      Offset(w * 0.30, h * 0.50),
+      Offset(w * 0.54, h * 0.50),
+      primaryPaint,
+    );
+
+    canvas.drawCircle(Offset(w * 0.65, h * 0.25), w * 0.055, accentPaint);
+    canvas.drawCircle(Offset(w * 0.57, h * 0.50), w * 0.055, accentPaint);
+    canvas.drawCircle(Offset(w * 0.65, h * 0.75), w * 0.055, accentPaint);
+
+    final boltPath = Path();
+    boltPath.moveTo(w * 0.76, h * 0.34);
+    boltPath.lineTo(w * 0.68, h * 0.50);
+    boltPath.lineTo(w * 0.75, h * 0.50);
+    boltPath.lineTo(w * 0.70, h * 0.66);
+    boltPath.lineTo(w * 0.82, h * 0.47);
+    boltPath.lineTo(w * 0.75, h * 0.47);
+    boltPath.close();
+    canvas.drawPath(boltPath, accentPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 class AuthGate extends StatelessWidget {
   final VoidCallback onToggleLang;
   final bool isAr;
@@ -147,7 +221,6 @@ class AuthGate extends StatelessWidget {
   }
 }
 
-// شاشة تسجيل الدخول وإنشاء الحساب برقم الهاتف
 class AuthScreen extends StatefulWidget {
   final VoidCallback onToggleLang;
   final bool isAr;
@@ -183,7 +256,6 @@ class _AuthScreenState extends State<AuthScreen> {
         await FirebaseAuth.instance.signInWithEmailAndPassword(email: fakeEmail, password: pass);
       } else {
         final cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(email: fakeEmail, password: pass);
-        // أول حساب أو رقم 0992668807 يصبح مديراً تلقائياً
         final isAdmin = phone == '0992668807';
         await FirebaseFirestore.instance.collection('users').doc(cred.user!.uid).set({
           'name': name.isEmpty ? phone : name,
@@ -206,7 +278,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final s = AppStrings(widget.isAr);
     return Scaffold(
       appBar: AppBar(
-        title: Text(s.appName),
+        title: Text(s.appName, style: const TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           TextButton(
             onPressed: widget.onToggleLang,
@@ -224,9 +296,19 @@ class _AuthScreenState extends State<AuthScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.build_circle, size: 70, color: Color(0xFF0D47A1)),
-                  const SizedBox(height: 12),
-                  Text(_isLogin ? s.login : s.register, style: Theme.of(context).textTheme.headlineSmall),
+                  const TechnoELogoWidget(),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Techno-E Fix',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.0,
+                      color: Color(0xFF0D47A1),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(_isLogin ? s.login : s.register, style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 20),
                   if (!_isLogin) ...[
                     TextField(controller: _nameCtrl, decoration: InputDecoration(labelText: s.fullName, border: const OutlineInputBorder())),
@@ -269,9 +351,6 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 }
 
-// ==========================================
-// واجهة المدير (Admin Dashboard)
-// ==========================================
 class AdminHomeScreen extends StatelessWidget {
   final VoidCallback onToggleLang;
   final bool isAr;
@@ -318,7 +397,6 @@ class AdminHomeScreen extends StatelessWidget {
 
           return Column(
             children: [
-              // الملخص المالي وإحصائيات الورشة
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Row(
@@ -377,7 +455,6 @@ class AdminHomeScreen extends StatelessWidget {
   }
 }
 
-// شاشة إضافة أو تعديل تذكرة صيانة (للمدير)
 class AddEditTicketScreen extends StatefulWidget {
   final bool isAr;
   final String? ticketId;
@@ -422,21 +499,23 @@ class _AddEditTicketScreenState extends State<AddEditTicketScreen> {
     }
   }
 
-  Future<void> _pickAndUploadImage() async {
+  Future<void> _pickAndEncodeImage() async {
     final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.camera, imageQuality: 70);
+    final picked = await picker.pickImage(
+      source: ImageSource.camera,
+      maxWidth: 700,
+      maxHeight: 700,
+      imageQuality: 45,
+    );
     if (picked == null) return;
 
     setState(() => _saving = true);
     try {
-      final file = File(picked.path);
-      final fileName = 'tickets/${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final ref = FirebaseStorage.instance.ref().child(fileName);
-      await ref.putFile(file);
-      final url = await ref.getDownloadURL();
-      setState(() => _images.add(url));
+      final bytes = await File(picked.path).readAsBytes();
+      final base64Str = base64Encode(bytes);
+      setState(() => _images.add(base64Str));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Upload failed: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -463,25 +542,45 @@ class _AddEditTicketScreenState extends State<AddEditTicketScreen> {
       if (widget.ticketId == null) 'createdAt': FieldValue.serverTimestamp(),
     };
 
-    await FirebaseFirestore.instance.collection('tickets').doc(code).set(data, SetOptions(merge: true));
-    if (mounted) Navigator.pop(context);
+    try {
+      await FirebaseFirestore.instance.collection('tickets').doc(code).set(data, SetOptions(merge: true));
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Save error: $e')));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final s = AppStrings(widget.isAr);
     final statuses = ['received', 'inspecting', 'waiting_approval', 'repairing', 'ready', 'delivered', 'rejected'];
+    final quickDevices = widget.isAr
+        ? ['إنفرتر طاقة', 'بطارية ليثيوم', 'دارة BMS', 'جهاز إلكتروني', 'بلاي ستيشن']
+        : ['Solar Inverter', 'Lithium Battery', 'BMS Board', 'Electronics', 'PlayStation'];
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.ticketId ?? s.addTicket)),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             TextField(controller: _nameCtrl, decoration: InputDecoration(labelText: s.customerName, border: const OutlineInputBorder())),
             const SizedBox(height: 10),
             TextField(controller: _phoneCtrl, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: s.customerPhone, border: const OutlineInputBorder())),
             const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              children: quickDevices
+                  .map((item) => ActionChip(
+                        label: Text(item, style: const TextStyle(fontSize: 12)),
+                        onPressed: () => setState(() => _deviceCtrl.text = item),
+                      ))
+                  .toList(),
+            ),
+            const SizedBox(height: 6),
             TextField(controller: _deviceCtrl, decoration: InputDecoration(labelText: s.deviceType, border: const OutlineInputBorder())),
             const SizedBox(height: 10),
             TextField(controller: _serialCtrl, decoration: InputDecoration(labelText: s.serialNumber, border: const OutlineInputBorder())),
@@ -517,18 +616,25 @@ class _AddEditTicketScreenState extends State<AddEditTicketScreen> {
             const SizedBox(height: 10),
             TextField(controller: _warrantyCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: s.warrantyDays, border: const OutlineInputBorder())),
             const SizedBox(height: 12),
-            OutlinedButton.icon(onPressed: _pickAndUploadImage, icon: const Icon(Icons.camera_alt), label: Text(s.addPhoto)),
+            Center(
+              child: OutlinedButton.icon(onPressed: _pickAndEncodeImage, icon: const Icon(Icons.camera_alt), label: Text(s.addPhoto)),
+            ),
             if (_images.isNotEmpty)
               SizedBox(
                 height: 90,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
-                  children: _images.map((url) => Padding(padding: const EdgeInsets.all(4), child: Image.network(url))).toList(),
+                  children: _images
+                      .map((b64) => Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Image.memory(base64Decode(b64), fit: BoxFit.cover),
+                          ))
+                      .toList(),
                 ),
               ),
             const SizedBox(height: 20),
             _saving
-                ? const CircularProgressIndicator()
+                ? const Center(child: CircularProgressIndicator())
                 : SizedBox(width: double.infinity, child: FilledButton(onPressed: _saveTicket, child: Text(s.save))),
           ],
         ),
@@ -537,7 +643,6 @@ class _AddEditTicketScreenState extends State<AddEditTicketScreen> {
   }
 }
 
-// شاشة مسح QR للمدير
 class QrScannerScreen extends StatelessWidget {
   final bool isAr;
   const QrScannerScreen({super.key, required this.isAr});
@@ -566,9 +671,6 @@ class QrScannerScreen extends StatelessWidget {
   }
 }
 
-// ==========================================
-// واجهة الزبون (Customer Dashboard + Warranty + Archive)
-// ==========================================
 class CustomerHomeScreen extends StatefulWidget {
   final String customerPhone;
   final VoidCallback onToggleLang;
@@ -587,7 +689,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     final s = AppStrings(widget.isAr);
     return Scaffold(
       appBar: AppBar(
-        title: Text(s.appName),
+        title: Text(s.appName, style: const TextStyle(fontWeight: FontWeight.bold)),
         actions: [
           TextButton(onPressed: widget.onToggleLang, child: Text(widget.isAr ? 'EN' : 'عربي')),
           IconButton(icon: const Icon(Icons.logout), onPressed: () => FirebaseAuth.instance.signOut()),
@@ -628,6 +730,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               final status = d['status'] ?? '';
               final warrantyDays = d['warrantyDays'] ?? 0;
               final deliveredAt = (d['deliveredAt'] as Timestamp?)?.toDate();
+              final images = List<String>.from(d['images'] ?? []);
 
               int remainingDays = 0;
               if (deliveredAt != null && warrantyDays > 0) {
@@ -655,7 +758,6 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                               ],
                             ),
                           ),
-                          // توليد QR أوتوماتيك للزبون
                           QrImageView(data: code, version: QrVersions.auto, size: 75),
                         ],
                       ),
@@ -670,7 +772,25 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                       Text('${s.cost}: ${d['costAmount'] ?? 0} ${d['currency'] ?? 'SYP'}',
                           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
 
-                      // أزرار الموافقة أو الرفض عند انتظار موافقة الزبون
+                      if (images.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          height: 85,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            children: images
+                                .map((b64) => Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Image.memory(base64Decode(b64), fit: BoxFit.cover),
+                                      ),
+                                    ))
+                                .toList(),
+                          ),
+                        ),
+                      ],
+
                       if (status == 'waiting_approval') ...[
                         const SizedBox(height: 12),
                         Row(
@@ -700,7 +820,6 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                         ),
                       ],
 
-                      // بطاقة الضمان الإلكترونية في الأرشيف
                       if (status == 'delivered' && warrantyDays > 0) ...[
                         const SizedBox(height: 12),
                         Container(
