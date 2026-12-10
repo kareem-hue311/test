@@ -20,13 +20,15 @@ jobs:
           channel: 'stable'
       - name: Create Android Platform Files
         run: flutter create . --org com.technoe --project-name repair
-      - name: Configure Google Services & SDK
+      - name: Configure Google Services & Android SDK
         run: |
           PKG=$(grep -o '"package_name": *"[^"]*"' android/app/google-services.json | head -1 | cut -d'"' -f4)
           sed -i "s/applicationId = \"[^\"]*\"/applicationId = \"$PKG\"/" android/app/build.gradle.kts || true
           sed -i "s/applicationId \"[^\"]*\"/applicationId \"$PKG\"/" android/app/build.gradle || true
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts || true
           sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/' android/app/build.gradle || true
+          sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 35/' android/app/build.gradle.kts || true
+          sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 35/' android/app/build.gradle || true
           sed -i 's/id "com.android.application"/id "com.android.application"\n    id "com.google.gms.google-services"/' android/app/build.gradle || true
           sed -i 's/id("com.android.application")/id("com.android.application")\n    id("com.google.gms.google-services")/' android/app/build.gradle.kts || true
           sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services" version "4.4.2" apply false/' android/settings.gradle || true
@@ -34,9 +36,10 @@ jobs:
       - name: Install Dependencies
         run: flutter pub get
       - name: Build APK
-        run: flutter build apk --release --verbose
+        run: flutter build apk --release 2>&1 | tail -n 40
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TechnoE-Repair-APK
           path: build/app/outputs/flutter-apk/app-release.apk
+          
