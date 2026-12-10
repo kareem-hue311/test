@@ -1,4 +1,4 @@
-name: Build Techno-E APK
+name: Build Techno-E Fix APK
 
 on:
   workflow_dispatch:
@@ -20,6 +20,26 @@ jobs:
           channel: 'stable'
       - name: Create Android Platform Files
         run: flutter create . --org com.technoe --project-name repair
+      - name: Generate App Icon & Update App Name
+        run: |
+          python3 -c '
+          from PIL import Image, ImageDraw
+          for folder, sz in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]:
+              img = Image.new("RGBA", (sz, sz), (255, 255, 255, 255))
+              d = ImageDraw.Draw(img)
+              lw = max(2, int(sz * 0.09))
+              blue = (13, 71, 161, 255)
+              cyan = (0, 172, 193, 255)
+              d.line([(sz*0.62, sz*0.25), (sz*0.30, sz*0.25), (sz*0.30, sz*0.75), (sz*0.62, sz*0.75)], fill=blue, width=lw, joint="curve")
+              d.line([(sz*0.30, sz*0.50), (sz*0.54, sz*0.50)], fill=blue, width=lw)
+              r = sz * 0.06
+              for cx, cy in [(sz*0.65, sz*0.25), (sz*0.57, sz*0.50), (sz*0.65, sz*0.75)]:
+                  d.ellipse([cx-r, cy-r, cx+r, cy+r], fill=cyan)
+              bolt = [(sz*0.76, sz*0.33), (sz*0.67, sz*0.50), (sz*0.75, sz*0.50), (sz*0.69, sz*0.67), (sz*0.83, sz*0.47), (sz*0.75, sz*0.47)]
+              d.polygon(bolt, fill=cyan)
+              img.save(f"android/app/src/main/res/{folder}/ic_launcher.png")
+          ' || true
+          sed -i 's/android:label="[^"]*"/android:label="Techno-E Fix"/' android/app/src/main/AndroidManifest.xml || true
       - name: Configure Google Services & Android SDK
         run: |
           PKG=$(grep -o '"package_name": *"[^"]*"' android/app/google-services.json | head -1 | cut -d'"' -f4)
@@ -40,6 +60,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: TechnoE-Repair-APK
+          name: TechnoE-Fix-APK
           path: build/app/outputs/flutter-apk/app-release.apk
           
