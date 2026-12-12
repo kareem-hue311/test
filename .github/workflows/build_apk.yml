@@ -40,27 +40,25 @@ jobs:
               img.save(f"android/app/src/main/res/{folder}/ic_launcher.png")
           ' || true
           sed -i 's/android:label="[^"]*"/android:label="Techno-E Fix"/' android/app/src/main/AndroidManifest.xml || true
-          sed -i 's/<application/<uses-permission android:name="android.permission.POST_NOTIFICATIONS"\/>
-    <uses-permission android:name="android.permission.VIBRATE"\/>
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"\/>
-    <application/' android/app/src/main/AndroidManifest.xml || true
+          python3 -c '
+          p = "android/app/src/main/AndroidManifest.xml"
+          txt = open(p).read()
+          perms = "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>\n    <uses-permission android:name=\"android.permission.VIBRATE\"/>\n    <uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\"/>\n    <application"
+          open(p, "w").write(txt.replace("<application", perms, 1))
+          ' || true
       - name: Configure Google Services & Android SDK
         run: |
           PKG=$(grep -o '"package_name": *"[^"]*"' android/app/google-services.json | head -1 | cut -d'"' -f4)
-          sed -i "s/applicationId = "[^"]*"/applicationId = "$PKG"/" android/app/build.gradle.kts || true
-          sed -i "s/applicationId "[^"]*"/applicationId "$PKG"/" android/app/build.gradle || true
+          sed -i "s/applicationId = \"[^\"]*\"/applicationId = \"$PKG\"/" android/app/build.gradle.kts || true
+          sed -i "s/applicationId \"[^\"]*\"/applicationId \"$PKG\"/" android/app/build.gradle || true
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts || true
           sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/' android/app/build.gradle || true
           sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 35/' android/app/build.gradle.kts || true
           sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 35/' android/app/build.gradle || true
-          sed -i 's/id "com.android.application"/id "com.android.application"
-    id "com.google.gms.google-services"/' android/app/build.gradle || true
-          sed -i 's/id("com.android.application")/id("com.android.application")
-    id("com.google.gms.google-services")/' android/app/build.gradle.kts || true
-          sed -i 's/plugins {/plugins {
-    id "com.google.gms.google-services" version "4.4.2" apply false/' android/settings.gradle || true
-          sed -i 's/plugins {/plugins {
-    id("com.google.gms.google-services") version "4.4.2" apply false/' android/settings.gradle.kts || true
+          sed -i 's/id "com.android.application"/id "com.android.application"\n    id "com.google.gms.google-services"/' android/app/build.gradle || true
+          sed -i 's/id("com.android.application")/id("com.android.application")\n    id("com.google.gms.google-services")/' android/app/build.gradle.kts || true
+          sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services" version "4.4.2" apply false/' android/settings.gradle || true
+          sed -i 's/plugins {/plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false/' android/settings.gradle.kts || true
       - name: Install Dependencies
         run: flutter pub get
       - name: Build APK
@@ -70,3 +68,4 @@ jobs:
         with:
           name: TechnoE-Fix-APK
           path: build/app/outputs/flutter-apk/app-release.apk
+          
