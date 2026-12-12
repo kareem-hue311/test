@@ -49,8 +49,8 @@ jobs:
       - name: Configure Google Services & Android SDK & Desugaring
         run: |
           PKG=$(grep -o '"package_name": *"[^"]*"' android/app/google-services.json | head -1 | cut -d'"' -f4)
-          sed -i "s/applicationId = "[^"]*"/applicationId = "$PKG"/" android/app/build.gradle.kts || true
-          sed -i "s/applicationId "[^"]*"/applicationId "$PKG"/" android/app/build.gradle || true
+          sed -i "s/applicationId = \"[^\"]*\"/applicationId = \"$PKG\"/" android/app/build.gradle.kts || true
+          sed -i "s/applicationId \"[^\"]*\"/applicationId \"$PKG\"/" android/app/build.gradle || true
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts || true
           sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/' android/app/build.gradle || true
           sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/' android/app/build.gradle.kts || true
@@ -62,38 +62,24 @@ jobs:
           if os.path.exists("android/app/build.gradle.kts"):
               p = "android/app/build.gradle.kts"
               t = open(p).read()
-              t = t.replace("sourceCompatibility = JavaVersion.VERSION_11", "sourceCompatibility = JavaVersion.VERSION_17
-        isCoreLibraryDesugaringEnabled = true")
+              t = t.replace("sourceCompatibility = JavaVersion.VERSION_11", "sourceCompatibility = JavaVersion.VERSION_17\n        isCoreLibraryDesugaringEnabled = true")
               t = t.replace("targetCompatibility = JavaVersion.VERSION_11", "targetCompatibility = JavaVersion.VERSION_17")
               t = t.replace("jvmTarget = JavaVersion.VERSION_11.toString()", "jvmTarget = JavaVersion.VERSION_17.toString()")
-              t += "
-dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
-}
-"
+              t += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
               open(p, "w").write(t)
           if os.path.exists("android/app/build.gradle"):
               p = "android/app/build.gradle"
               t = open(p).read()
-              t = t.replace("sourceCompatibility JavaVersion.VERSION_11", "sourceCompatibility JavaVersion.VERSION_17
-        coreLibraryDesugaringEnabled true")
+              t = t.replace("sourceCompatibility JavaVersion.VERSION_11", "sourceCompatibility JavaVersion.VERSION_17\n        coreLibraryDesugaringEnabled true")
               t = t.replace("targetCompatibility JavaVersion.VERSION_11", "targetCompatibility JavaVersion.VERSION_17")
-              t = t.replace("jvmTarget = '''11'''", "jvmTarget = '''17'''")
-              t += "
-dependencies {
-    coreLibraryDesugaring '''com.android.tools:desugar_jdk_libs:2.1.4'''
-}
-"
+              t = t.replace("jvmTarget = '\''11'\''", "jvmTarget = '\''17'\''")
+              t += "\ndependencies {\n    coreLibraryDesugaring '\''com.android.tools:desugar_jdk_libs:2.1.4'\''\n}\n"
               open(p, "w").write(t)
           ' || true
-          sed -i 's/id "com.android.application"/id "com.android.application"
-    id "com.google.gms.google-services"/' android/app/build.gradle || true
-          sed -i 's/id("com.android.application")/id("com.android.application")
-    id("com.google.gms.google-services")/' android/app/build.gradle.kts || true
-          sed -i 's/plugins {/plugins {
-    id "com.google.gms.google-services" version "4.4.2" apply false/' android/settings.gradle || true
-          sed -i 's/plugins {/plugins {
-    id("com.google.gms.google-services") version "4.4.2" apply false/' android/settings.gradle.kts || true
+          sed -i 's/id "com.android.application"/id "com.android.application"\n    id "com.google.gms.google-services"/' android/app/build.gradle || true
+          sed -i 's/id("com.android.application")/id("com.android.application")\n    id("com.google.gms.google-services")/' android/app/build.gradle.kts || true
+          sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services" version "4.4.2" apply false/' android/settings.gradle || true
+          sed -i 's/plugins {/plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false/' android/settings.gradle.kts || true
       - name: Install Dependencies
         run: flutter pub get
       - name: Build APK
