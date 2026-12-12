@@ -46,7 +46,7 @@ jobs:
           perms = "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>\n    <uses-permission android:name=\"android.permission.VIBRATE\"/>\n    <uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\"/>\n    <application"
           open(p, "w").write(txt.replace("<application", perms, 1))
           ' || true
-      - name: Configure Google Services & Android SDK & Desugaring
+      - name: Configure Google Services, Kotlin & Desugaring
         run: |
           PKG=$(grep -o '"package_name": *"[^"]*"' android/app/google-services.json | head -1 | cut -d'"' -f4)
           sed -i "s/applicationId = \"[^\"]*\"/applicationId = \"$PKG\"/" android/app/build.gradle.kts || true
@@ -58,7 +58,12 @@ jobs:
           sed -i 's/ndkVersion = flutter.ndkVersion/ndkVersion = "27.0.12077973"/' android/app/build.gradle.kts || true
           sed -i 's/ndkVersion flutter.ndkVersion/ndkVersion "27.0.12077973"/' android/app/build.gradle || true
           python3 -c '
-          import os
+          import os, re
+          for sp in ["android/settings.gradle.kts", "android/settings.gradle"]:
+              if os.path.exists(sp):
+                  st = open(sp).read()
+                  st = re.sub(r"(org\.jetbrains\.kotlin\.android[\"'\'']\s+version\s+[\"'\''])[^\"'\'']+([\"'\''])", r"\g<1>2.1.0\g<2>", st)
+                  open(sp, "w").write(st)
           if os.path.exists("android/app/build.gradle.kts"):
               p = "android/app/build.gradle.kts"
               t = open(p).read()
@@ -70,6 +75,7 @@ jobs:
           if os.path.exists("android/app/build.gradle"):
               p = "android/app/build.gradle"
               t = open(p).read()
+              t = re.sub(r"ext\.kotlin_version\s*=\s*[\"'\''][^\"'\'']+[\"'\'']", "ext.kotlin_version = '\''2.1.0'\''", t)
               t = t.replace("sourceCompatibility JavaVersion.VERSION_11", "sourceCompatibility JavaVersion.VERSION_17\n        coreLibraryDesugaringEnabled true")
               t = t.replace("targetCompatibility JavaVersion.VERSION_11", "targetCompatibility JavaVersion.VERSION_17")
               t = t.replace("jvmTarget = '\''11'\''", "jvmTarget = '\''17'\''")
