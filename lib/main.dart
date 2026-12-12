@@ -6,18 +6,16 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:intl/intl.dart' as intl;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:workmanager/workmanager.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
     FlutterLocalNotificationsPlugin();
-
-const String backgroundCheckTask = 'technoe_fix_status_check';
 
 Future<void> initLocalNotifications() async {
   const AndroidInitializationSettings initAndroid =
@@ -46,6 +44,11 @@ Future<void> requestNotificationPermissionFromUser() async {
       .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
   await androidPlugin?.requestNotificationsPermission();
+  await FirebaseMessaging.instance.requestPermission(
+    alert: true,
+    badge: true,
+    sound: true,
+  );
 }
 
 Future<void> showSystemPushNotification({
@@ -69,57 +72,28 @@ Future<void> showSystemPushNotification({
 }
 
 @pragma('vm:entry-point')
-void callbackDispatcher() {
-  Workmanager().executeTask((task, inputData) async {
-    try {
-      WidgetsFlutterBinding.ensureInitialized();
-      await Firebase.initializeApp();
-      await initLocalNotifications();
-
-      final prefs = await SharedPreferences.getInstance();
-      final phone = prefs.getString('saved_customer_phone') ?? '';
-      final isAr = prefs.getBool('saved_is_ar') ?? true;
-      if (phone.isEmpty) return Future.value(true);
-
-      final shownIds = (prefs.getStringList('shown_notif_ids') ?? []).toSet();
-
-      final snap = await FirebaseFirestore.instance
-          .collection('notifications')
-          .where('customerPhone', isEqualTo: phone)
-          .get();
-
-      bool updated = false;
-      for (var doc in snap.docs) {
-        if (!shownIds.contains(doc.id)) {
-          shownIds.add(doc.id);
-          updated = true;
-          final d = doc.data();
-          final title = isAr
-              ? (d['titleAr'] ?? 'تحديث حالة الصيانة')
-              : (d['titleEn'] ?? 'Repair Update');
-          final body = isAr ? (d['bodyAr'] ?? '') : (d['bodyEn'] ?? '');
-          await showSystemPushNotification(
-            id: doc.id.hashCode,
-            title: title,
-            body: body,
-          );
-        }
-      }
-
-      if (updated) {
-        await prefs.setStringList('shown_notif_ids', shownIds.toList());
-      }
-    } catch (_) {}
-    return Future.value(true);
-  });
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+  await initLocalNotifications();
+  final title = message.notification?.title ??
+      message.data['title'] ??
+      'Techno-E Fix';
+  final body = message.notification?.body ?? message.data['body'] ?? '';
+  if (body.isNotEmpty) {
+    await showSystemPushNotification(
+      id: message.hashCode,
+      title: title,
+      body: body,
+    );
+  }
 }
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
+  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   await initLocalNotifications();
   await requestNotificationPermissionFromUser();
-  await Workmanager().initialize(callbackDispatcher, isInDebugMode: false);
   runApp(const TechnoEFixApp());
 }
 
@@ -1710,10 +1684,10 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   @override
   void initState() {
     super.initState();
-    _setupCustomerBackgroundAndNotifications();
+    _setupCustomerNotificationsAndToken();
   }
 
-  Future<void> _setupCustomerBackgroundAndNotifications() async {
+  Future<void> _setupCustomerNotificationsAndToken() async {
     await requestNotificationPermissionFromUser();
 
     final prefs = await SharedPreferences.getInstance();
@@ -1723,13 +1697,34 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     final savedIds = prefs.getStringList('shown_notif_ids') ?? [];
     _shownNotifIds.addAll(savedIds);
 
-    await Workmanager().registerPeriodicTask(
-      'technoe_periodic_notif_${widget.customerPhone}',
-      backgroundCheckTask,
-      frequency: const Duration(minutes: 15),
-      existingWorkPolicy: ExistingWorkPolicy.replace,
-      constraints: Constraints(networkType: NetworkType.connected),
-    );
+    try {
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null && token.isNotEmpty) {
+        final uid = FirebaseAuth.instance.currentUser?.uid;
+        if (uid != null) {
+          await FirebaseFirestore.instance.collection('users').doc(uid).set({
+            'fcmToken': token,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        }
+      }
+      await FirebaseMessaging.instance
+          .subscribeToTopic('customer_${widget.customerPhone}');
+    } catch (_) {}
+
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
+      final title = message.notification?.title ??
+          message.data['title'] ??
+          'Techno-E Fix';
+      final body = message.notification?.body ?? message.data['body'] ?? '';
+      if (body.isNotEmpty) {
+        await showSystemPushNotification(
+          id: message.hashCode,
+          title: title,
+          body: body,
+        );
+      }
+    });
 
     _notifSub = FirebaseFirestore.instance
         .collection('notifications')
@@ -1936,7 +1931,6 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               onPressed: () async {
                 final prefs = await SharedPreferences.getInstance();
                 await prefs.remove('saved_customer_phone');
-                await Workmanager().cancelAll();
                 await FirebaseAuth.instance.signOut();
               }),
         ],
