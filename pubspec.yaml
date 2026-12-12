@@ -1,31 +1,31 @@
-name: technoe_repair
-description: Techno-E Repair & Warranty Tracking App
+name: repair
+description: Techno-E Fix Repair Center App
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.3+4
 
 environment:
-  sdk: '>=3.2.0 <4.0.0'
+  sdk: '>=3.0.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-
-  firebase_core: ^3.6.0
-  firebase_auth: ^5.3.1
-  cloud_firestore: ^5.4.4
-  firebase_storage: ^12.3.2
-
-  qr_flutter: ^4.1.0
-  mobile_scanner: ^5.2.3
+  firebase_core: ^3.12.1
+  firebase_auth: ^5.5.1
+  cloud_firestore: ^5.6.5
   image_picker: ^1.1.2
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^6.0.7
   intl: ^0.19.0
+  flutter_local_notifications: ^18.0.1
+  workmanager: ^0.5.2
+  shared_preferences: ^2.5.2
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_lints: ^5.0.0
 
 flutter:
   uses-material-design: true
-  
