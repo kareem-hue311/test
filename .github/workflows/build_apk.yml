@@ -22,7 +22,7 @@ jobs:
         run: flutter create . --org com.technoe --project-name repair
       - name: Generate App Icon & Update App Name
         run: |
-          python3 -c '
+          python3 - << 'EOF'
           from PIL import Image, ImageDraw
           for folder, sz in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]:
               img = Image.new("RGBA", (sz, sz), (255, 255, 255, 255))
@@ -38,14 +38,14 @@ jobs:
               bolt = [(sz*0.76, sz*0.33), (sz*0.67, sz*0.50), (sz*0.75, sz*0.50), (sz*0.69, sz*0.67), (sz*0.83, sz*0.47), (sz*0.75, sz*0.47)]
               d.polygon(bolt, fill=cyan)
               img.save(f"android/app/src/main/res/{folder}/ic_launcher.png")
-          ' || true
+          EOF
           sed -i 's/android:label="[^"]*"/android:label="Techno-E Fix"/' android/app/src/main/AndroidManifest.xml || true
-          python3 -c '
+          python3 - << 'EOF'
           p = "android/app/src/main/AndroidManifest.xml"
           txt = open(p).read()
-          perms = "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>\n    <uses-permission android:name=\"android.permission.VIBRATE\"/>\n    <uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\"/>\n    <application"
+          perms = '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.VIBRATE"/>\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n    <application'
           open(p, "w").write(txt.replace("<application", perms, 1))
-          ' || true
+          EOF
       - name: Configure Google Services, Kotlin & Desugaring
         run: |
           PKG=$(grep -o '"package_name": *"[^"]*"' android/app/google-services.json | head -1 | cut -d'"' -f4)
@@ -57,31 +57,34 @@ jobs:
           sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 36/' android/app/build.gradle || true
           sed -i 's/ndkVersion = flutter.ndkVersion/ndkVersion = "27.0.12077973"/' android/app/build.gradle.kts || true
           sed -i 's/ndkVersion flutter.ndkVersion/ndkVersion "27.0.12077973"/' android/app/build.gradle || true
-          python3 -c '
+          python3 - << 'EOF'
           import os, re
           for sp in ["android/settings.gradle.kts", "android/settings.gradle"]:
               if os.path.exists(sp):
                   st = open(sp).read()
-                  st = re.sub(r"(org\.jetbrains\.kotlin\.android[\"'\'']\s+version\s+[\"'\''])[^\"'\'']+([\"'\''])", r"\g<1>2.1.0\g<2>", st)
+                  st = re.sub(r'(kotlin\.android["\']?\s*\)?\s*version\s*["\'])[^"\']+(["\'])', r'\g<1>2.1.0\g<2>', st)
+                  st = re.sub(r'(com\.android\.application["\']?\s*\)?\s*version\s*["\'])[^"\']+(["\'])', r'\g<1>8.7.3\g<2>', st)
                   open(sp, "w").write(st)
+                  print("--- UPDATED", sp, "---")
+                  print(st)
           if os.path.exists("android/app/build.gradle.kts"):
               p = "android/app/build.gradle.kts"
               t = open(p).read()
               t = t.replace("sourceCompatibility = JavaVersion.VERSION_11", "sourceCompatibility = JavaVersion.VERSION_17\n        isCoreLibraryDesugaringEnabled = true")
               t = t.replace("targetCompatibility = JavaVersion.VERSION_11", "targetCompatibility = JavaVersion.VERSION_17")
               t = t.replace("jvmTarget = JavaVersion.VERSION_11.toString()", "jvmTarget = JavaVersion.VERSION_17.toString()")
-              t += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
+              t += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
               open(p, "w").write(t)
           if os.path.exists("android/app/build.gradle"):
               p = "android/app/build.gradle"
               t = open(p).read()
-              t = re.sub(r"ext\.kotlin_version\s*=\s*[\"'\''][^\"'\'']+[\"'\'']", "ext.kotlin_version = '\''2.1.0'\''", t)
+              t = re.sub(r'ext\.kotlin_version\s*=\s*["\'][^"\']+["\']', 'ext.kotlin_version = "2.1.0"', t)
               t = t.replace("sourceCompatibility JavaVersion.VERSION_11", "sourceCompatibility JavaVersion.VERSION_17\n        coreLibraryDesugaringEnabled true")
               t = t.replace("targetCompatibility JavaVersion.VERSION_11", "targetCompatibility JavaVersion.VERSION_17")
-              t = t.replace("jvmTarget = '\''11'\''", "jvmTarget = '\''17'\''")
-              t += "\ndependencies {\n    coreLibraryDesugaring '\''com.android.tools:desugar_jdk_libs:2.1.4'\''\n}\n"
+              t = t.replace("jvmTarget = '11'", "jvmTarget = '17'")
+              t += '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n'
               open(p, "w").write(t)
-          ' || true
+          EOF
           sed -i 's/id "com.android.application"/id "com.android.application"\n    id "com.google.gms.google-services"/' android/app/build.gradle || true
           sed -i 's/id("com.android.application")/id("com.android.application")\n    id("com.google.gms.google-services")/' android/app/build.gradle.kts || true
           sed -i 's/plugins {/plugins {\n    id "com.google.gms.google-services" version "4.4.2" apply false/' android/settings.gradle || true
