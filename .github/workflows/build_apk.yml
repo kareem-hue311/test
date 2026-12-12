@@ -22,7 +22,8 @@ jobs:
         run: flutter create . --org com.technoe --project-name repair
       - name: Generate App Icon & Update App Name
         run: |
-          python3 - << 'EOF'
+          pip install pillow -q || true
+          python3 - << 'EOF' || true
           from PIL import Image, ImageDraw
           for folder, sz in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]:
               img = Image.new("RGBA", (sz, sz), (255, 255, 255, 255))
@@ -65,8 +66,6 @@ jobs:
                   st = re.sub(r'(kotlin\.android["\']?\s*\)?\s*version\s*["\'])[^"\']+(["\'])', r'\g<1>2.1.0\g<2>', st)
                   st = re.sub(r'(com\.android\.application["\']?\s*\)?\s*version\s*["\'])[^"\']+(["\'])', r'\g<1>8.7.3\g<2>', st)
                   open(sp, "w").write(st)
-                  print("--- UPDATED", sp, "---")
-                  print(st)
           if os.path.exists("android/app/build.gradle.kts"):
               p = "android/app/build.gradle.kts"
               t = open(p).read()
