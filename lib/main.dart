@@ -1776,14 +1776,12 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               : (d['titleEn'] ?? 'Status Update');
           final body = widget.isAr ? (d['bodyAr'] ?? '') : (d['bodyEn'] ?? '');
 
-          // 1. إشعار خارجي في شريط إشعارات الهاتف (System Push Notification)
           await showSystemPushNotification(
             id: change.doc.id.hashCode,
             title: title,
             body: body,
           );
 
-          // 2. تنبيه فوري داخل التطبيق أيضاً
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
